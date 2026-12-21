@@ -31,6 +31,7 @@
   "dependencies": {
     "@vueuse/nuxt": "^15.1.0",
     "nuxt": "^4.7.1",
+    "ogl": "^1.0.11",
     "pdfjs-dist": "^6.5.438",
     "vue": "^3.5.48",
     "vue-router": "^5.7.6"
@@ -48,6 +49,7 @@
     "@total-typescript/ts-reset": "^0.6.1",
     "@types/node": "^26.6.12",
     "del-cli": "^8.0.1",
+    "lil-gui": "^0.21.0",
     "nuxt-ai-ready": "^3.7.1",
     "postcss-nested": "^9.0.1",
     "postcss-utopia": "^1.1.0",

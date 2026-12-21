@@ -17,15 +17,17 @@ const raise = () => {
   target.value?.showPopover()
 }
 
-// Registered before useBounce so the target is shown (and has a size) by the time it's measured.
-onMounted(raise)
-
 watch(opened, raise)
 
-const isBouncing = useBounce(target, { speed: 100 })
+// Only up there for a modal, as nothing in the top layer can blend with the page under it.
+watch(isModalOpen, (isOpen) => {
+  if (!isOpen && target.value?.matches(':popover-open')) {
+    target.value.hidePopover()
+  }
+})
 
 /*
-  Hushed while the reader is touching, scrolling or zoomed in, so it doesn't drift over the pages being read.
+  Hushed while the reader is touching, scrolling or zoomed in, so it isn't in the way of the pages being read.
   Only tracked while a modal is open, which is the only time the CSS applies it.
 */
 const isHushed = shallowRef<boolean>(false)
@@ -83,13 +85,12 @@ useEventListener(viewport, ['resize', 'scroll'], hush, { passive: true })
     {{ text }}
   </p>
 
-  <!-- A manual popover sits in the top layer, so it stays visible over an open modal. -->
+  <!-- A manual popover can go in the top layer, so it stays visible over an open modal. The rest of the time it's in the page. -->
   <p
     ref="target"
     popover="manual"
     aria-hidden="true"
-    class="site-collaboration font-serif italic text-20 md:text-24 leading-tight text-grey whitespace-pre-line pointer-events-none will-change-transform"
-    :class="{ invisible: !isBouncing }"
+    class="site-collaboration block z-20 font-serif italic text-20 md:text-24 leading-tight text-grey whitespace-pre-line pointer-events-none"
     :data-hushed="isHushed || undefined"
   >
     {{ text }}
@@ -99,9 +100,12 @@ useEventListener(viewport, ['resize', 'scroll'], hush, { passive: true })
 <style scoped>
 @reference "~/assets/css/app.css";
 
-/* Undo the UA popover styles (centred, bordered, padded, Canvas colours) so it sits at the viewport's top left. */
+/*
+  Undo the UA popover styles (centred, bordered, padded, Canvas colours) so it rests in the viewport's bottom left. The
+  `block` and `z-20` classes keep it on show, above the page, while it isn't open as a popover.
+*/
 .site-collaboration {
-  inset: 0 auto auto 0;
+  inset: auto auto var(--app-gutter-outer) var(--app-gutter-outer);
   margin: 0;
   padding: 0;
   border: 0;
@@ -109,8 +113,8 @@ useEventListener(viewport, ['resize', 'scroll'], hush, { passive: true })
   background: transparent;
   /* Exit: matches the modal's backdrop lifting (and fades back in if it closed while hushed). */
   transition:
-    color 0.6s --theme(--ease-inOutSine) 0.15s,
-    opacity 0.8s --theme(--ease-inOutSine);
+    opacity 0.8s --theme(--ease-inOutSine),
+    color 0.3s --theme(--ease-inOutSine) 0.08s;
 }
 
 /*
@@ -121,8 +125,8 @@ useEventListener(viewport, ['resize', 'scroll'], hush, { passive: true })
 :root:has(.ui-modal[open]:not([data-closing])) .site-collaboration {
   color: --theme(--color-grey-mid);
   transition:
-    color 0.9s --theme(--ease-outQuint),
-    opacity 0.8s --theme(--ease-inOutSine);
+    opacity 0.8s --theme(--ease-inOutSine),
+    color 0.35s --theme(--ease-outQuint);
 }
 
 /*
@@ -132,12 +136,39 @@ useEventListener(viewport, ['resize', 'scroll'], hush, { passive: true })
 :root:has(.ui-modal[open]:not([data-closing])) .site-collaboration[data-hushed] {
   opacity: 0;
   transition:
-    color 0.9s --theme(--ease-outQuint),
-    opacity 0.5s --theme(--ease-outSine);
+    opacity 0.5s --theme(--ease-outSine),
+    color 0.35s --theme(--ease-outQuint);
+}
+
+/*
+  Over BlockHeroCanvas it's white with difference blending, like SiteNavigation: black on the canvas, and light over the
+  photos. Under a modal's frost that would be lost, so it turns to the usual darker grey, by way of the black it looked.
+  Colour doesn't transition between the two, as it would start from the white.
+*/
+:root:has(.block-hero-canvas) .site-collaboration:not(:popover-open) {
+  color: --theme(--color-white);
+  mix-blend-mode: difference;
+  transition-property: opacity;
+}
+
+:root:has(.block-hero-canvas) .site-collaboration:popover-open {
+  color: --theme(--color-black);
+}
+
+:root:has(.block-hero-canvas):has(.ui-modal[open]:not([data-closing])) .site-collaboration {
+  color: --theme(--color-grey-mid);
+  transition-property: opacity;
+  animation: site-collaboration-colour 0.35s --theme(--ease-outQuint);
+}
+
+@keyframes site-collaboration-colour {
+  from {
+    color: --theme(--color-black);
+  }
 }
 
 /* Left out of the hero's intro, fading in on its usual transition once it's over. */
-:root:has(.block-hero[data-intro]) .site-collaboration {
+:root:has(:is(.block-hero, .block-hero-canvas)[data-intro]) .site-collaboration {
   opacity: 0;
   transition: none;
 }

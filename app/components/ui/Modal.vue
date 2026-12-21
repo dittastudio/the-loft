@@ -92,7 +92,7 @@ const onClick = (event: MouseEvent) => {
 
         <button
           type="button"
-          class="pointer-events-auto inline-block p-(--app-gutter-outer) -m-(--app-gutter-outer) lowercase transition-opacity duration-300 ease-out hover:opacity-50"
+          class="pointer-events-auto inline-block p-(--app-gutter-outer) -m-(--app-gutter-outer) lowercase transition-opacity duration-300 ease-out hover:opacity-50 active:opacity-30 active:duration-75"
           @click="open = false"
         >
           Close
@@ -115,7 +115,7 @@ const onClick = (event: MouseEvent) => {
 @reference "~/assets/css/app.css";
 
 /*
-  Enter: the frost settles first, then the header comes into focus and the pages fade in a beat later (too tall to blur).
+  Enter: the header is there almost at once, so it can always be closed, as the frost and then the pages fade in.
   Exit: reversed and quicker, the content dissolves first and the frost lifts after it.
   Transitions are taken from the state being entered, so delays live on the open state for enter and on the base rule for exit.
   The open state excludes [data-closing] so the exit can play while the dialog is still in the top layer (see sync()).
@@ -144,7 +144,7 @@ const onClick = (event: MouseEvent) => {
   background-color: --alpha(var(--color-white) / 100%);
   backdrop-filter: blur(12px);
   opacity: 0;
-  transition: opacity 0.6s --theme(--ease-inOutSine) 0.15s;
+  transition: opacity 0.3s --theme(--ease-inOutSine) 0.08s;
 }
 
 /*
@@ -156,44 +156,37 @@ const onClick = (event: MouseEvent) => {
   overflow-y: auto;
   overscroll-behavior: contain;
   scale: 0.99;
-  transition: scale 0.35s --theme(--ease-inOutSine);
+  transition: scale 0.2s --theme(--ease-inOutSine);
 }
 
 .ui-modal__header {
   opacity: 0;
-  filter: blur(4px);
-  transition:
-    opacity 0.35s --theme(--ease-inOutSine),
-    filter 0.35s --theme(--ease-inOutSine);
+  transition: opacity 0.2s --theme(--ease-inOutSine);
 }
 
 .ui-modal__content {
   opacity: 0;
-  transition: opacity 0.35s --theme(--ease-inOutSine);
+  transition: opacity 0.2s --theme(--ease-inOutSine);
 }
 
 .ui-modal[open]:not([data-closing])::backdrop {
   opacity: 1;
-  transition: opacity 0.9s --theme(--ease-outQuint);
+  transition: opacity 0.35s --theme(--ease-outQuint);
 }
 
 .ui-modal[open]:not([data-closing]) .ui-modal__scroller {
   scale: 1;
-  transition: scale 1.4s --theme(--ease-outQuint) 0.25s;
+  transition: scale 0.4s --theme(--ease-outQuint) 0.06s;
 }
 
 .ui-modal[open]:not([data-closing]) .ui-modal__header {
   opacity: 1;
-  /* `none` rather than blur(0) so no filter layer is kept once it's sharp; it still interpolates. */
-  filter: none;
-  transition:
-    opacity 1.1s --theme(--ease-outQuint) 0.25s,
-    filter 1.1s --theme(--ease-outQuint) 0.25s;
+  transition: opacity 0.1s linear;
 }
 
 .ui-modal[open]:not([data-closing]) .ui-modal__content {
   opacity: 1;
-  transition: opacity 1.1s --theme(--ease-outQuint) 0.25s;
+  transition: opacity 0.4s --theme(--ease-outQuint) 0.06s;
 }
 
 /* Same selectors as the open state: @starting-style has no cascade priority, so it only wins on matching specificity. */
@@ -204,7 +197,6 @@ const onClick = (event: MouseEvent) => {
 
   .ui-modal[open]:not([data-closing]) .ui-modal__header {
     opacity: 0;
-    filter: blur(4px);
   }
 
   .ui-modal[open]:not([data-closing]) .ui-modal__content {
@@ -216,13 +208,12 @@ const onClick = (event: MouseEvent) => {
   }
 }
 
-/* Opacity only: no blur or scale, and short enough not to linger. */
+/* Opacity only: no scale, and short enough not to linger. */
 @media (prefers-reduced-motion: reduce) {
   .ui-modal__header,
   .ui-modal__content,
   .ui-modal[open]:not([data-closing]) .ui-modal__header,
   .ui-modal[open]:not([data-closing]) .ui-modal__content {
-    filter: none;
     transition: opacity 0.3s linear;
   }
 

@@ -2,6 +2,7 @@
 @import './resets.css';
 @import './transitions.css';
 @import './utils.css';
+@import './hero.css';
 
 @theme {
   --color-\*: initial;

@@ -17,7 +17,7 @@ type PdfItem = Extract<Item, { component: 'element_link_pdf' }>
 
 // Padded out to the gutter at the sides, for a wider tap target.
 const linkClass =
-  'inline-block px-(--app-gutter-outer) -mx-(--app-gutter-outer) transition-opacity duration-300 ease-out hover:opacity-50'
+  'inline-block px-(--app-gutter-outer) -mx-(--app-gutter-outer) transition-opacity duration-300 ease-out hover:opacity-50 active:opacity-30 active:duration-75'
 
 // The first and last links reach the gutter above and below too.
 const edgeClass = (index: number) => ({
@@ -100,7 +100,7 @@ const onIntent = (item: PdfItem) => {
         :href="pdf.download"
         target="_blank"
         download
-        class="inline-block p-(--app-gutter-outer) -m-(--app-gutter-outer) transition-opacity duration-300 ease-out hover:opacity-50"
+        class="inline-block p-(--app-gutter-outer) -m-(--app-gutter-outer) transition-opacity duration-300 ease-out hover:opacity-50 active:opacity-30 active:duration-75"
       >
         Download
       </a>
@@ -156,13 +156,34 @@ const onIntent = (item: PdfItem) => {
   }
 }
 
+/*
+  Over BlockHeroCanvas it sits at the right, a little below the middle, from md. Below that the cube is there, so it goes
+  above it, in the same place as over BlockHero. White with difference blending comes out black on the canvas and light
+  over the photos passing beneath.
+*/
+:root:has(.block-hero-canvas) .site-navigation {
+  position: fixed;
+  inset: 52svh var(--app-gutter-outer) auto auto;
+  container-type: normal;
+  color: --theme(--color-white);
+  mix-blend-mode: difference;
+
+  @variant max-md {
+    inset: min(var(--hero-box-right), 80px) var(--hero-box-right) auto auto;
+  }
+
+  .site-navigation__inner {
+    padding: 0;
+  }
+}
+
 /* Fades in with the hero's intro, or after 2.5s if JS never takes over. */
 @media (prefers-reduced-motion: no-preference) {
-  :root:has(.block-hero) .site-navigation {
+  :root:has(.block-hero, .block-hero-canvas) .site-navigation {
     transition: opacity var(--intro-length) var(--intro-ease);
   }
 
-  :root:has(.block-hero[data-intro='waiting']) .site-navigation {
+  :root:has(:is(.block-hero, .block-hero-canvas)[data-intro='waiting']) .site-navigation {
     opacity: 0;
     animation: site-navigation-reveal 0s 2.5s forwards;
   }
