@@ -1,8 +1,8 @@
 import type { Block } from '#storyblok-schema'
 import type { ImageModifiers } from '@nuxt/image'
 import type { AssetFieldValue } from '@storyblok/schema'
-import type { ISbStoryData } from '@storyblok/js'
 import type { LocationQuery } from 'vue-router'
+import type { StoryData } from '~/types/app'
 
 const isVisualEditor = (search: LocationQuery) => '_storyblok' in search
 
@@ -21,7 +21,7 @@ type Page = Block<'page'>
 
 type ContentTypes = Page
 
-const isPage = (story: ISbStoryData<ContentTypes> | null | undefined): story is ISbStoryData<Page> =>
+const isPage = (story: StoryData<ContentTypes> | null | undefined): story is StoryData<Page> =>
   Boolean(story?.content?.component === 'page')
 
 const storyblokImage = (filename: string | null | undefined, modifiers?: Partial<ImageModifiers>): string => {

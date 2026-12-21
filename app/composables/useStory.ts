@@ -1,12 +1,13 @@
-import type { ISbStoriesParams, ISbStoryData, StoryblokBridgeConfigV2 } from '@storyblok/js'
+import type { LivePreviewOptions, StoryblokStoryQuery } from '@storyblok/vue'
 import type { LocationQuery } from 'vue-router'
+import type { StoryData } from '~/types/app'
 
 type UseAsyncDataOptions = Omit<Parameters<typeof useAsyncStoryblok>[1], 'api' | 'bridge'>
 
 export async function useStory<T>(
   slug: string = '',
-  api: ISbStoriesParams = {},
-  bridge: StoryblokBridgeConfigV2 = {},
+  api: StoryblokStoryQuery = {},
+  bridge: LivePreviewOptions = {},
   options: UseAsyncDataOptions = {},
   query?: LocationQuery,
 ) {
@@ -14,7 +15,8 @@ export async function useStory<T>(
   const resolvedQuery = query ?? useRoute().query
   const isPublished = config.public.STORYBLOK_VERSION === 'published'
 
-  const { story, error } = await useAsyncStoryblok(storyblokSlug(slug), {
+  // The API client 404s on a leading slash.
+  const { story, error } = await useAsyncStoryblok(storyblokSlug(slug).replace(/^\/+/, ''), {
     api: {
       version: isPublished ? 'published' : 'draft',
       from_release:
@@ -42,5 +44,5 @@ export async function useStory<T>(
     })
   }
 
-  return story as ComputedRef<ISbStoryData<T>>
+  return story as ComputedRef<StoryData<T>>
 }

@@ -1,31 +1,35 @@
-import type { ISbStoryData } from 'storyblok-js-client'
 import type { SitemapUrlInput } from '#sitemap/types'
-import StoryblokClient from 'storyblok-js-client'
+import { createApiClient } from '@storyblok/api-client'
 
 export default defineSitemapEventHandler(async () => {
   const config = useRuntimeConfig().public
 
-  const storyblokApi = new StoryblokClient({
+  const storyblokApi = createApiClient({
     accessToken: config.STORYBLOK_TOKEN,
     region: 'eu',
   })
 
   try {
-    const response = await storyblokApi.getAll('cdn/stories', {
-      version: 'published',
-      page: 1,
-      per_page: 100,
-      excluding_slugs: 'settings',
-      excluding_fields: 'blocks,seo_title,seo_description,seo_image',
+    const pages: SitemapUrlInput[] = []
+
+    const stories = storyblokApi.stories.iterate({
+      query: {
+        version: 'published',
+        per_page: 100,
+        excluding_slugs: 'settings',
+        excluding_fields: 'blocks,seo_title,seo_description,seo_image',
+      },
     })
 
-    const pages = response.map((link: ISbStoryData) => ({
-      loc: link.slug === 'home' ? '/' : `/${link.full_slug}`,
-      lastmod: link.updated_at,
-      _sitemap: 'pages',
-    }))
+    for await (const story of stories) {
+      pages.push({
+        loc: story.slug === 'home' ? '/' : `/${story.full_slug}`,
+        lastmod: story.updated_at ?? undefined,
+        _sitemap: 'pages',
+      })
+    }
 
-    return pages satisfies SitemapUrlInput[]
+    return pages
   } catch (error: any) {
     throw createError({
       statusCode: 500,

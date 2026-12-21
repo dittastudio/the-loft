@@ -7,7 +7,7 @@ const relations: string[] = []
 
 const story = await useStory<Block<'page'>>(
   route.path,
-  { resolve_relations: relations },
+  { resolve_relations: relations.join(',') || undefined },
   { resolveRelations: relations },
 )
 
