@@ -34,3 +34,4 @@ logs
 .claude/settings.local.json
 # Profiles
 *.cpuprofile
+motion-audits/
