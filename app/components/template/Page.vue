@@ -1,9 +1,9 @@
 <script lang="ts" setup>
 import type { Block } from '#storyblok-schema'
-import type { ISbStoryData } from '@storyblok/js'
+import type { StoryData } from '~/types/app'
 
 interface Props {
-  story: ISbStoryData<Block<'page'>>
+  story: StoryData<Block<'page'>>
 }
 
 const { story } = defineProps<Props>()

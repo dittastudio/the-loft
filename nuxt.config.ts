@@ -42,7 +42,9 @@ export default defineNuxtConfig({
     [
       '@storyblok/nuxt',
       {
-        accessToken: process.env.NUXT_STORYBLOK_TOKEN,
+        clientOptions: {
+          accessToken: process.env.NUXT_STORYBLOK_TOKEN,
+        },
       },
     ],
     'nuxt-ai-ready',
