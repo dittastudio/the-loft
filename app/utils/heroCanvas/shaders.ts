@@ -249,7 +249,11 @@ vec4 trace(vec2 spot) {
   float reach = (exit.z + uDepth) / max(-exitRay.z, 0.12);
   vec2 hit = exit.xy + exitRay.xy * min(reach, 9.0);
   vec2 uv = (uCentre + vec2(hit.x, -hit.y) * uRadius) / uResolution;
-  vec3 seen = texture(tScene, clamp(vec2(uv.x, 1.0 - uv.y), 0.0, 1.0)).rgb;
+
+  // Mirrored past the edges of the hero, where nothing is drawn, as repeating the last pixel would smear.
+  uv = 1.0 - abs(1.0 - mod(uv, 2.0));
+
+  vec3 seen = texture(tScene, vec2(uv.x, 1.0 - uv.y)).rgb;
 
   seen = mix(studio(exitRay), seen, smoothstep(-0.02, -0.25, exitRay.z));
   seen *= mix(vec3(1.0), uTint, min(1.0, path / 2.4));

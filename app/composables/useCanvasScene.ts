@@ -1,12 +1,12 @@
 import type { MaybeRefOrGetter, Ref } from 'vue'
-import type { Mat3, Vec3 } from '~/utils/boxTurn/geometry'
+import type { Mat3 } from '~/utils/boxTurn/geometry'
 import type { GlassLook } from '~/utils/heroCanvas/glass'
 import type { CanvasView, Vector } from '~/utils/heroCanvas/motion'
 import type { Glass, Scene } from '~/utils/heroCanvas/scene'
-import { fromAxisAngle, multiply, smoothstep, toAxisAngle, transpose, turn } from '~/utils/boxTurn/geometry'
+import { fromAxisAngle, multiply, smoothstep, toAxisAngle, turn } from '~/utils/boxTurn/geometry'
 import { GLASS_LOOK } from '~/utils/heroCanvas/glass'
 import { SLOTS } from '~/utils/heroCanvas/layout'
-import { approach, pastSquare } from '~/utils/heroCanvas/motion'
+import { approach } from '~/utils/heroCanvas/motion'
 
 export type CanvasEffect = 'print' | 'glass'
 
@@ -19,39 +19,38 @@ const LOAD_LIMIT = 2000 // ms to wait for WebGL before settling for plain photos
 const TEXTURE_SIZE = { mouse: 1200, touch: 800 } // px, the longest side, kept smaller on phones to save memory
 
 const CUBE_LEAN: Vector = [0.6, 0.5] // radians it turns right and leans forward from its pose with the cursor at the edges of the hero
-const CUBE_LEAN_STIFFNESS = 70 // how hard it's pulled towards the cursor
+const CUBE_SWAY = 1.2 // times CUBE_LEAN it tips on top of that, the way it's going, at endless speed
+const CUBE_SWAY_SPEED = 0.6 // hero lengths (its longer side) per second at which it tips by half of that
+const CUBE_LEAN_STIFFNESS = 70 // how hard it's pulled into its lean
 const CUBE_LEAN_DAMPING = 10 // how fast that settles, under what it takes to never overshoot
-const CUBE_ROLL = 0.22 // how much it rolls with the photos passing behind it, 1 being without slipping
-const CUBE_EASE = 260 // ms to get about two thirds of the way to a new roll
-const CUBE_LOOSE = 0.05 // hero lengths (its longer side) per second from which it rolls freely, rather than turning back
-const CUBE_STIFFNESS = 16 // how hard it's pulled back round to its front once the photos slow down
-const CUBE_DAMPING = 6 // how fast that settles
-const CUBE_ARRIVE = 1400 // ms to grow and fade in, while it turns round to its front
-const CUBE_ARRIVE_FROM = turn(-2.4, 0.9)
+const CUBE_ROLL = 0.22 // how much it rolls with its own movement, 1 being without slipping
+const CUBE_EASE = 120 // ms to get about two thirds of the way to a new roll
 const CUBE_FRONT = 6 / 7 // half its side for its front to be as big as the element, being nearer than its middle
-const CUBE_FADE = 150 // ms to get about two thirds of the way back once the cursor is off it, which also smooths fading out
-const CUBE_RESTED = 0.03 // radians from rest at which it has fully faded out under the cursor
-const CUBE_FLAT = 0.3 // radians from square on within which its sides fade out of the glass, so it rests as a flat shape
+const CUBE_FOLLOW = 90 // ms to get about two thirds of the way to the cursor
+const CUBE_LINGER = 50 // ms the cursor has to be still before it rolls off. Longer loses more of its speed first
+const CUBE_GLIDE = 400 // ms to lose about two thirds of its speed as it rolls off
+const CUBE_FADE = { in: 60, out: 150 } // ms to get about two thirds of the way there
+const CUBE_HIDDEN = 0.005 // opacity below which it counts as gone
+const CUBE_FLAT = 0.3 // radians from square on within which its sides fade out of the glass, so it's a flat shape
 const MAX_STEP = 50 // ms, so returning to a background tab doesn't cause a jump
 
 interface CanvasSceneOptions {
   effect?: CanvasEffect
-  isDragging: Ref<boolean>
   paused?: MaybeRefOrGetter<boolean>
-  cube?: Ref<HTMLElement | null> // where the glass cube goes, and how big its front is
+  cube?: Ref<HTMLElement | null> // how big the glass cube's front is
   glassLook?: GlassLook // read every frame, so it can be changed in place
 }
 
 // Draws the photos of `layer` in WebGL on `canvas`, from where useInfiniteCanvas has moved them to. They bend with their
-// speed, back away while held, and develop like a print as they load. The glass cube stays put, turning with the cursor
-// and the photos passing behind it. The elements stay, unseen, as the fallback and for
-// screen readers. Nothing here runs until start(), and never with reduced motion.
+// speed, back away while held, and develop like a print as they load. The glass cube follows the cursor, which rolls and
+// tilts it, and is only there while the cursor moves. The elements stay, unseen, as the fallback and for screen readers.
+// Nothing here runs until start(), and never with reduced motion.
 export default function useCanvasScene(
   container: Ref<HTMLElement | null>,
   canvas: Ref<HTMLCanvasElement | null>,
   layer: Ref<HTMLElement | null>,
   view: CanvasView,
-  { effect, isDragging, paused = false, cube: cubeArea, glassLook = GLASS_LOOK }: CanvasSceneOptions,
+  { effect, paused = false, cube: cubeArea, glassLook = GLASS_LOOK }: CanvasSceneOptions,
 ) {
   const reducedMotion = usePreferredReducedMotion()
   const isVisible = useElementVisibility(container)
@@ -63,7 +62,8 @@ export default function useCanvasScene(
   const bend: Vector = [0, 0]
   const flex: Vector = [0, 0] // bend per second
   const last: Vector = [0, 0] // how far it had travelled a frame ago
-  const gaze: Vector = [0, 0] // where the cube leans to, 0 over the cube itself and -1 to 1 at the edges of the hero
+  const cursor: Vector = [0, 0] // px from the top left of the hero
+  let sinceMoved = Infinity // ms since the cursor last moved
   const develop = SLOTS.map(() => 0)
   const isLoaded = SLOTS.map(() => false)
   const isShown = SLOTS.map(() => false)
@@ -71,16 +71,13 @@ export default function useCanvasScene(
 
   const cube = {
     centre: [0, 0] as Vector, // px
+    velocity: [0, 0] as Vector, // px per second
     radius: 1, // px, half the element's side
-    rotation: CUBE_ARRIVE_FROM as Mat3,
-    spin: [0, 0, 0] as Vec3, // radians per second about each axis
+    rotation: turn(0, 0) as Mat3,
+    spin: [0, 0] as Vector, // radians per second, leaning forward and turning right
     lean: [0, 0] as Vector,
     leaning: [0, 0] as Vector, // lean per second
-    arrived: 0,
-    isHovered: false,
-    furthest: 0, // radians from rest, the most it's been since it was hovered
-    remaining: 1, // how much of that it has left to turn, 1 when it isn't hovered
-    opacity: 1,
+    opacity: 0,
   }
   let drawn = '' // what the last frame looked like, to skip the ones that would be the same
 
@@ -91,30 +88,54 @@ export default function useCanvasScene(
     bend[axis] += flex[axis] * seconds
   }
 
-  // With the cursor over it, it fades out as it turns back square on. It comes back and leans towards the cursor once
-  // that's past its edge. That's over a slower turn of its own: rolling with the photos while they move, then back to its
-  // front, the side with the corner cut off, as they stop.
-  const moveCube = (velocity: Vector, speed: number, step: number): Glass => {
+  // It trails just behind the cursor, leaning by where it is in the hero and tipping the way it's going. That's over a roll
+  // of its own, which only its movement turns. Once the cursor stops it's let go of, and rolls on the way it was going as
+  // it fades out. Nothing is returned while it's faded out, so it isn't drawn.
+  const moveCube = (step: number): Glass | undefined => {
     const seconds = step / 1000
     const radius = cube.radius * CUBE_FRONT * glassLook.size
-    const loose = smoothstep(Math.min(1, speed / (CUBE_LOOSE * Math.max(view.width, view.height))))
-    const home = toAxisAngle(transpose(cube.rotation))
-    // The photos going left turn it right, and going up lean it forward, the same way as the cursor sending them there.
-    const roll = [(-velocity[1] * CUBE_ROLL) / radius, (-velocity[0] * CUBE_ROLL) / radius, 0] as const
 
-    for (const axis of [0, 1, 2] as const) {
-      const rolling = (roll[axis] - cube.spin[axis]) / (CUBE_EASE / 1000)
-      const returning = home[axis] * CUBE_STIFFNESS - cube.spin[axis] * CUBE_DAMPING
+    sinceMoved += step
 
-      cube.spin[axis] += (rolling * loose + returning * (1 - loose)) * seconds
+    const isWanted = sinceMoved < CUBE_LINGER
+
+    // Comes back where the cursor is now, rather than flying in from where it was last seen.
+    if (isWanted && !cube.opacity) {
+      cube.centre = [...cursor]
+      cube.velocity = [0, 0]
     }
 
-    const [x, y, z] = cube.spin
+    const before = cube.centre
 
-    cube.rotation = multiply(fromAxisAngle([x * seconds, y * seconds, z * seconds]), cube.rotation)
+    const place = (axis: 0 | 1) =>
+      isWanted
+        ? approach(before[axis], cursor[axis], step, CUBE_FOLLOW)
+        : before[axis] + approach(cube.velocity[axis], 0, step, CUBE_GLIDE) * seconds
+
+    cube.centre = [place(0), place(1)]
+
+    const moved: Vector = [cube.centre[0] - before[0], cube.centre[1] - before[1]]
+    const pace = Math.hypot(...moved) + CUBE_SWAY_SPEED * Math.max(view.width, view.height) * seconds
+    const middle: Vector = [view.width / 2, view.height / 2]
+
+    if (step) {
+      cube.velocity = [moved[0] / seconds, moved[1] / seconds]
+
+      // Going right turns it right, and going down leans it forward.
+      const roll = [cube.velocity[1], cube.velocity[0]].map((speed) => (speed * CUBE_ROLL) / radius)
+
+      for (const axis of [0, 1] as const) {
+        cube.spin[axis] = approach(cube.spin[axis], roll[axis] ?? 0, step, CUBE_EASE)
+      }
+
+      const [x, y] = cube.spin
+
+      cube.rotation = multiply(fromAxisAngle([x * seconds, y * seconds, 0]), cube.rotation)
+    }
 
     for (const axis of [0, 1] as const) {
-      const pull = (gaze[axis] - cube.lean[axis]) * CUBE_LEAN_STIFFNESS
+      const sway = pace ? (moved[axis] / pace) * CUBE_SWAY : 0
+      const pull = (cube.centre[axis] / middle[axis] - 1 + sway - cube.lean[axis]) * CUBE_LEAN_STIFFNESS
 
       cube.leaning[axis] += (pull - cube.leaning[axis] * CUBE_LEAN_DAMPING) * seconds
       cube.lean[axis] += cube.leaning[axis] * seconds
@@ -123,31 +144,25 @@ export default function useCanvasScene(
     const { pose, follow } = glassLook
     const lean = turn(pose[0] + cube.lean[0] * CUBE_LEAN[0] * follow, pose[1] + cube.lean[1] * CUBE_LEAN[1] * follow)
 
-    cube.arrived = Math.min(1, cube.arrived + step / CUBE_ARRIVE)
+    cube.opacity = approach(cube.opacity, isWanted ? 1 : 0, step, isWanted ? CUBE_FADE.in : CUBE_FADE.out)
 
-    // Fades by how much of the way back to rest is left. It only ever goes down, so overshooting doesn't bring it back.
-    if (cube.isHovered) {
-      const away = Math.max(0, Math.hypot(...home, ...cube.lean) - CUBE_RESTED)
-
-      cube.furthest = Math.max(cube.furthest, away)
-      cube.remaining = Math.min(cube.remaining, cube.furthest && away / cube.furthest)
-    } else {
-      cube.furthest = 0
-      cube.remaining = 1
+    if (!isWanted && cube.opacity < CUBE_HIDDEN) {
+      cube.opacity = 0
     }
 
-    cube.opacity = approach(cube.opacity, cube.remaining, step, CUBE_FADE)
+    if (!cube.opacity) {
+      return undefined
+    }
 
-    const presence = 1 - (1 - cube.arrived) ** 3
     const rotation = multiply(lean, cube.rotation)
     const turned = Math.hypot(...toAxisAngle(rotation))
 
     return {
       centre: cube.centre,
-      radius: radius * (0.5 + presence / 2),
+      radius,
       rotation,
       flatness: 1 - smoothstep(Math.min(1, turned / CUBE_FLAT)),
-      presence: presence * cube.opacity,
+      presence: cube.opacity,
     }
   }
 
@@ -186,8 +201,10 @@ export default function useCanvasScene(
       }
     }
 
-    const glass = effect === 'glass' ? moveCube(velocity, speed, step) : undefined
-    const glassState = glass ? [glass.presence, ...glass.rotation, ...Object.values(glassLook).flat()] : []
+    const glass = effect === 'glass' ? moveCube(step) : undefined
+    const glassState = glass
+      ? [glass.presence, ...glass.centre, ...glass.rotation, ...Object.values(glassLook).flat()]
+      : []
     const look = [...view.offset, view.zoom, ...bend, ...develop, ...glassState].map((value) => value.toFixed(4)).join()
 
     if (look !== drawn || !step) {
@@ -209,10 +226,7 @@ export default function useCanvasScene(
       scene.resize(view.width, view.height)
 
       if (cubeArea?.value) {
-        const { offsetLeft, offsetTop, offsetWidth } = cubeArea.value
-
-        cube.radius = offsetWidth / 2
-        cube.centre = [offsetLeft + cube.radius, offsetTop + cube.radius]
+        cube.radius = cubeArea.value.offsetWidth / 2
       }
 
       frame(0)
@@ -221,41 +235,24 @@ export default function useCanvasScene(
 
   useResizeObserver(container, fit)
 
-  const onPoint = (event: PointerEvent) => {
-    const rect = container.value?.getBoundingClientRect()
+  // Heard on the window, as the navigation sits over the hero but isn't inside it.
+  useEventListener(
+    'pointermove',
+    (event: PointerEvent) => {
+      const rect = container.value?.getBoundingClientRect()
 
-    if (rect) {
+      if (!rect || !event.isPrimary) {
+        return
+      }
+
       const x = event.clientX - rect.left
       const y = event.clientY - rect.top
+      const isInside = x >= 0 && y >= 0 && x <= rect.width && y <= rect.height
 
-      ;[gaze[0], gaze[1]] = pastSquare(x, y, cube.centre, cube.radius * glassLook.size, rect.width, rect.height)
-      cube.isHovered = event.pointerType === 'mouse' && !gaze[0] && !gaze[1]
-    }
-  }
-
-  useEventListener(['pointerdown', 'pointermove'], onPoint, { passive: true })
-
-  // The cube stops leaning once the cursor has left the window, or the finger the screen.
-  useEventListener(
-    'pointerout',
-    (event: PointerEvent) => {
-      if (event.pointerType === 'mouse' && !event.relatedTarget && !isDragging.value) {
-        gaze.fill(0)
-        cube.isHovered = false
-      }
-    },
-    { passive: true },
-  )
-
-  useEventListener(
-    ['pointerup', 'pointercancel'],
-    (event: PointerEvent) => {
-      const { clientX: x, clientY: y } = event
-      const isOutside = x < 0 || y < 0 || x > window.innerWidth || y > window.innerHeight
-
-      if (event.pointerType !== 'mouse' || isOutside) {
-        gaze.fill(0)
-        cube.isHovered = false
+      if (isInside && (x !== cursor[0] || y !== cursor[1])) {
+        cursor[0] = x
+        cursor[1] = y
+        sinceMoved = 0
       }
     },
     { passive: true },

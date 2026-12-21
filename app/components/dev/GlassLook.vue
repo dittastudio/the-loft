@@ -33,14 +33,14 @@ const restore = () => {
 const build = () => {
   const panel = new GUI({ title: 'Glass cube' })
 
-  Object.assign(panel.domElement.style, { left: '15px', right: 'auto' }) // clear of the cube
+  Object.assign(panel.domElement.style, { left: '15px', right: 'auto' })
 
   const shape = panel.addFolder('Shape')
   shape.add(look, 'round', 0, 0.3, 0.001).name('Edge radius')
   shape.add(look, 'size', 0.5, 1.6, 0.01).name('Size')
   shape.add(look.pose, '0', -0.8, 0.8, 0.01).name('Turn')
   shape.add(look.pose, '1', -0.8, 0.8, 0.01).name('Tilt')
-  shape.add(look, 'follow', 0, 2, 0.01).name('Follow cursor')
+  shape.add(look, 'follow', 0, 2, 0.01).name('Tilt with cursor')
 
   const edges = panel.addFolder('Edge lines')
   edges.add(look, 'edgeOnLight', 0, 4, 0.01).name('Strength on light')

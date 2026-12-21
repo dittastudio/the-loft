@@ -2,7 +2,7 @@
 import { GLASS_LOOK } from '~/utils/heroCanvas/glass'
 import { placeholderImages } from '~/utils/heroCanvas/placeholders'
 
-// A WebGL version of /hero-canvas: a glass cube, turning with the cursor and the photos behind it.
+// A WebGL version of /hero-canvas: a glass cube that follows the cursor, tilting as it moves.
 useSeoMeta({
   title: 'Hero canvas: glass',
   themeColor: '#ffffff',

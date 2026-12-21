@@ -26,7 +26,7 @@ interface GlassLook {
   shadowDrop: number // half sides the shadow is moved down
   size: number // times the size it's laid out at
   pose: Vector // radians it's turned right and leant forward at rest. At 0 it rests flat, as the shape of its front
-  follow: number // how much it leans towards the cursor, 0 being not at all
+  follow: number // how much it tilts with the cursor, 0 being not at all
 }
 
 const GLASS_LOOK: GlassLook = {

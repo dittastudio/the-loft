@@ -64,7 +64,6 @@ const { isDragging, view } = useInfiniteCanvas(container, layer, {
 
 const scene = useCanvasScene(container, canvas, layer, view, {
   effect,
-  isDragging,
   paused: isModalOpen,
   cube,
   glassLook,
@@ -129,8 +128,7 @@ onMounted(async () => {
   >
     <h1 class="sr-only">The Loft EC1</h1>
 
-    <!-- The same grid as BlockHero. It fills the hero from its top left, as the cube is measured from there. It comes
-         first so the photos pass over the logos. -->
+    <!-- The same grid as BlockHero. It comes first so the photos pass over the logos. -->
     <div
       class="block-hero-canvas__grid pointer-events-none absolute inset-0 grid pt-(--nav-h) md:pt-0 pb-[calc(var(--app-gutter-outer)*2)]"
     >
@@ -142,7 +140,7 @@ onMounted(async () => {
           class="block-hero-canvas__logo row-start-1 col-start-2 lg:col-start-1 col-end-[-1] self-end justify-self-start w-(--the-loft-w) h-auto md:mb-(--the-loft-l-offset)"
         />
 
-        <!-- Only marks out where WebGL draws the glass cube. Kept without one, so the logos stay where they are. -->
+        <!-- Sets the size of the glass cube WebGL draws. Kept without one, so the logos stay where they are. -->
         <div
           ref="cube"
           aria-hidden="true"

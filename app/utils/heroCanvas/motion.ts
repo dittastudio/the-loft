@@ -42,26 +42,6 @@ const panVelocity = (x: number, y: number, width: number, height: number, { dead
   return [(-x / length) * speed, (-y / length) * speed]
 }
 
-// How far `x`, `y` is past a square reaching `radius` from `centre`, from -1 to 1 at the edges of a box. It's 0 anywhere
-// over the square, and builds up from its edge along the line from its centre, so it never jumps.
-const pastSquare = (x: number, y: number, centre: Vector, radius: number, width: number, height: number): Vector => {
-  const dx = x - centre[0]
-  const dy = y - centre[1]
-  const reach = Math.max(Math.abs(dx), Math.abs(dy))
-
-  if (reach <= radius) {
-    return [0, 0]
-  }
-
-  const past = (d: number, middle: number, size: number) => {
-    const room = Math.max(1, (d < 0 ? middle : size - middle) - radius)
-
-    return Math.max(-1, Math.min(1, (d * (1 - radius / reach)) / room))
-  }
-
-  return [past(dx, centre[0], width), past(dy, centre[1], height)]
-}
-
 // Shortens a vector to `max` if it's longer, keeping its direction.
 const limit = ([x, y]: Vector, max: number): Vector => {
   const scale = Math.min(1, max / (Math.hypot(x, y) || 1))
@@ -76,5 +56,5 @@ const opposition = (a: Vector, b: Vector): number => {
   return lengths ? 1 - Math.max(0, (a[0] * b[0] + a[1] * b[1]) / lengths) : 0
 }
 
-export { approach, limit, opposition, panVelocity, pastSquare, wrap }
+export { approach, limit, opposition, panVelocity, wrap }
 export type { CanvasView, Vector }
